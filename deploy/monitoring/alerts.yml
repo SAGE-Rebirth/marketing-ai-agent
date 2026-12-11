@@ -1,0 +1,86 @@
+groups:
+  - name: shortforge
+    rules:
+      - alert: AuditChainBroken
+        expr: max(sf_audit_chain_broken) == 1
+        labels: {severity: critical}
+        annotations: {summary: "Audit log fails verification. Treat as tampering until explained."}
+      - alert: NoWorker
+        expr: (time() - max(sf_worker_heartbeat_timestamp) > 120) or absent(sf_worker_heartbeat_timestamp)
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "No worker has checked in for 2 minutes."}
+      - alert: SpendNearLimit
+        expr: max by (limit) (sf_spend_ratio) > 0.8
+        labels: {severity: warning}
+        annotations: {summary: "Over 80% of the {{ $labels.limit }} limit is committed."}
+      - alert: QueueStuck
+        expr: max(sf_queue_oldest_seconds) > 900
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "A job has waited over 15 minutes. Add workers or check the provider."}
+      - alert: JobFailures
+        expr: sum(increase(sf_jobs_total{status="failed"}[30m])) >= 3
+        labels: {severity: warning}
+        annotations: {summary: "3 or more jobs failed in 30 minutes."}
+      - alert: ProviderDown
+        expr: sum by (tool) (increase(sf_tool_calls_total{outcome=~"unavailable|rejected|account"}[15m])) >= 3
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.tool }} is refusing or not answering. Check its balance, keys and status. Jobs wait meanwhile."}
+      - alert: LLMErrors
+        expr: sum(rate(sf_llm_calls_total{outcome="error"}[10m])) / sum(rate(sf_llm_calls_total[10m])) > 0.1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Over 10% of LLM calls fail, after gateway failover."}
+      - alert: QualityDrop
+        expr: sum(rate(sf_critic_score_sum{dimension="hook"}[6h])) / sum(rate(sf_critic_score_count{dimension="hook"}[6h])) < 3.5
+        for: 30m
+        labels: {severity: warning}
+        annotations: {summary: "Average hook score under 3.5 for 6 hours. A prompt or model may have changed."}
+      - alert: CircuitBreakerOpen
+        expr: max(sf_breaker_open) == 1
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Calls to {{ $labels.name }} are suspended. Jobs wait and resume by themselves."}
+      - alert: SpendingPaused
+        expr: max(sf_spend_paused) == 1
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "Spending has been paused for 15 minutes. Was that intended?"}
+      - alert: ApiErrors
+        expr: sum(rate(sf_http_seconds_count{status=~"5.."}[5m])) / sum(rate(sf_http_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Over 2% of API requests fail."}
+      - alert: ApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(sf_http_seconds_bucket{route!~".*media.*"}[5m]))) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "95th-percentile API latency is above 1 second."}
+      - alert: PossibleAbuse
+        expr: sum(increase(sf_blocked_total{reason=~"rate_limit|scope|policy"}[10m])) > 200
+        labels: {severity: warning}
+        annotations: {summary: "Over 200 requests blocked in 10 minutes. Check for key guessing or scraping."}
+      - alert: InjectionAttempts
+        expr: sum(increase(sf_guardrail_findings_total{kind="injection"}[1h])) > 5
+        labels: {severity: warning}
+        annotations: {summary: "Several sources tried to instruct the AI in the last hour."}
+      - alert: UnexplainedCharges
+        expr: sum(increase(sf_cost_usd_total{flow=~"video.unconfirmed|video.reconciled"}[1h])) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Higgsfield may have charged for videos nobody received. Check its console."}
+      - alert: SwarmStuck
+        expr: max(sf_swarm_idle_seconds) > 600
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "A swarm has made no progress for 10 minutes. Check swarm workers and Temporal."}
+      - alert: SwarmAgentsFailing
+        expr: sum by (layer) (increase(sf_agent_runs_total{outcome="failed"}[30m])) / sum by (layer) (increase(sf_agent_runs_total[30m])) > 0.25
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Over a quarter of {{ $labels.layer }} agents fail. Run: evals/layers.py {{ $labels.layer }}"}
+      - alert: LayerQualityDrop
+        expr: sum by (layer) (rate(sf_layer_score_sum[6h])) / sum by (layer) (rate(sf_layer_score_count[6h])) < 0.6
+        for: 30m
+        labels: {severity: warning}
+        annotations: {summary: "The {{ $labels.layer }} layer averages under 0.6. Run: evals/layers.py {{ $labels.layer }}"}

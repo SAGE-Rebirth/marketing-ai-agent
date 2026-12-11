@@ -1,0 +1,636 @@
+{
+ "uid": "shortforge",
+ "title": "ShortForge",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-3h",
+  "to": "now"
+ },
+ "refresh": "10s",
+ "panels": [
+  {
+   "id": 1,
+   "title": "Spend, 24h",
+   "type": "stat",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 5,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum(increase(sf_cost_usd_total[24h]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "Highest limit in use",
+   "type": "stat",
+   "gridPos": {
+    "x": 5,
+    "y": 0,
+    "w": 5,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.8
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "max(sf_spend_ratio)",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Founder rating, mean",
+   "type": "stat",
+   "gridPos": {
+    "x": 10,
+    "y": 0,
+    "w": 5,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum(sf_founder_rating_sum)/sum(sf_founder_rating_count)",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 4,
+   "title": "Audit tampering",
+   "type": "stat",
+   "gridPos": {
+    "x": 15,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "none"
+        },
+        "1": {
+         "text": "DETECTED"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "max(sf_audit_chain_broken)",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 5,
+   "title": "Jobs waiting",
+   "type": "stat",
+   "gridPos": {
+    "x": 19,
+    "y": 0,
+    "w": 5,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "max(sf_queue_depth)",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 6,
+   "title": "Spend by flow ($/h)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (flow)(rate(sf_cost_usd_total[10m]))*3600",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 7,
+   "title": "Jobs by outcome",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (status)(increase(sf_jobs_total[10m]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 8,
+   "title": "LLM tokens by agent",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (agent,direction)(rate(sf_llm_tokens_total[5m]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 9,
+   "title": "Critic scores, mean",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 11,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (dimension)(rate(sf_critic_score_sum[1h]))/sum by (dimension)(rate(sf_critic_score_count[1h]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 10,
+   "title": "Stage time, p95",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95,sum by (stage,le)(rate(sf_stage_seconds_bucket[30m])))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 11,
+   "title": "Provider calls by outcome",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (tool,outcome)(increase(sf_tool_calls_total[10m]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 12,
+   "title": "Guardrail blocks",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 25,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (reason)(increase(sf_blocked_total[1h]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 13,
+   "title": "API latency, p95 by route",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 25,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95,sum by (route,le)(rate(sf_http_seconds_bucket[5m])))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 14,
+   "title": "API requests by status",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (status)(rate(sf_http_seconds_count[1m]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 15,
+   "title": "Breaker open / spending paused",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 32,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "max(sf_breaker_open) or max(sf_spend_paused)",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 16,
+   "title": "Swarm: agents running",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 39,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (layer)(sf_agents_running)",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 17,
+   "title": "Swarm: layer time, p95",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 39,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95,sum by (layer,le)(rate(sf_layer_seconds_bucket[30m])))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 18,
+   "title": "Swarm: layer quality, mean",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 46,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (layer)(rate(sf_layer_score_sum[1h]))/sum by (layer)(rate(sf_layer_score_count[1h]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  },
+  {
+   "id": 19,
+   "title": "Shared knowledge",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 46,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (event)(increase(sf_knowledge_total[1h]))",
+     "legendFormat": "__auto",
+     "refId": "A"
+    }
+   ],
+   "options": {}
+  }
+ ]
+}

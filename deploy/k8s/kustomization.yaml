@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shortforge
+resources: [namespace.yaml, app.yaml, data.yaml, network.yaml]
+configMapGenerator:
+  - name: gateway
+    files: [litellm.yaml]
+  - name: db
+    files: [roles.sh=db-roles.sh]
+  - name: temporal
+    files: [schema.sh=temporal-schema.sh, docker.yaml=temporal-dynamic.yaml]
+  - name: app
+    literals:
+      - SF_MODE=mock
+      - SF_AUTO_MIGRATE=false # the api's init container migrates
+      - SF_DATA_DIR=/data
+      - SF_STORAGE=s3
+      - SF_S3_ENDPOINT=http://s3:8333 # remove for AWS
+      - SF_S3_BUCKET=shortforge
+      - FORWARDED_ALLOW_IPS=10.0.0.0/8 # your ingress, so rate limits see real client addresses
+      - SF_TEMPORAL_ADDRESS=temporal:7233 # or your Temporal Cloud address
+      - SF_GATEWAY_URL=http://gateway:4000
+      - SF_PUBLIC_URL=https://shortforge.example.com
+      - SF_JOB_MAX_USD=15
+      - SF_TENANT_DAILY_USD=50
+      - SF_PLATFORM_DAILY_USD=100
+      - SF_FREE_POOL_DAILY_USD=5
+images: # point these at your registry: kustomize edit set image shortforge-api=REGISTRY/...
+  - {name: shortforge-api, newName: shortforge-api, newTag: "0.3.0"}
+  - {name: shortforge-worker, newName: shortforge-worker, newTag: "0.3.0"}

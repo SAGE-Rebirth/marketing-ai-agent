@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShortForge</title><style>
+:root{--ink:#16130f;--paper:#f6f3ec;--hi:#ffe033;--line:#16130f26}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 ui-sans-serif,system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 80px}h1{font-size:40px;letter-spacing:-.03em;margin:0}h1 mark{background:var(--hi);padding:0 .12em}h2{font-size:18px;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:40px;margin-top:28px}label{display:block;margin-bottom:12px;font-weight:600}
+input,select,textarea{width:100%;font:inherit;font-weight:400;padding:9px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+button{font:inherit;font-weight:700;padding:11px 16px;border:0;border-radius:8px;background:var(--ink);color:#fff;cursor:pointer}button.ok{background:var(--hi);color:var(--ink)}button:disabled{opacity:.5}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}article{border-top:2px solid var(--ink);padding:14px 0;overflow-wrap:anywhere}article p{margin:6px 0}.s{font-weight:700;background:var(--hi);padding:0 6px}#msg{min-height:24px;font-weight:600}</style></head><body><main>
+<h1>Short<mark>Forge</mark></h1><p>Give it a podcast, images, an idea or a link. Nothing is bought until you approve the price.{% if mode == 'mock' %} <b>Mock mode: no real spend.</b>{% endif %}</p>
+<div class="cols"><form id="f"><h2>New campaign</h2><label>API key<input id="key" type="password" autocomplete="off" required></label>
+<label>Source<select name="source_kind"><option value="description">Description</option><option value="podcast">Podcast (file or URL)</option><option value="images">Images</option><option value="url">Web page URL</option></select></label>
+<label>Description<textarea name="description" rows="4" maxlength="8000"></textarea></label><label>URL<input name="url" type="url"></label><label>Files<input id="files" type="file" multiple></label>
+<div class="two"><label>Brand<input name="brand" required maxlength="80"></label><label>Platform<select name="platform"><option>shorts</option><option>tiktok</option><option>reels</option><option>stories</option></select></label></div>
+<div class="two"><label>Agents<select name="mode"><option value="solo">Solo: 3 agents, cheapest</option><option value="swarm">Swarm: many compete</option></select></label><label>Pause for me after<select name="pause"><option value="">Nothing</option><option value="research">Research</option><option value="strategy">Angles</option><option value="writing">Drafts</option></select></label></div>
+<label>Audience<input name="audience" required maxlength="200"></label><div class="two"><label>Hook variants<input name="variants" type="number" min="1" max="4" value="2"></label><label>Seconds<input name="target_seconds" type="number" min="8" max="60" value="20"></label></div>
+<label><input name="rights_confirmed" type="checkbox" style="width:auto"> I own this content or may use it</label><button>Plan it</button><p id="msg" role="status"></p></form><section><h2>Jobs</h2><div id="jobs">Enter your API key to see jobs.</div></section></div></main>
+<script nonce="{{ nonce }}">
+let idem=crypto.randomUUID();const $=s=>document.querySelector(s),msg=t=>$('#msg').textContent=t;
+async function api(p,o={}){const r=await fetch('/v1'+p,{...o,headers:{...(o.headers||{}),'x-api-key':$('#key').value}});const b=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(typeof b.detail==='string'?b.detail:(b.detail||[]).map?.(d=>(d.loc||[]).join('.')+': '+d.msg).join('; ')||r.status);return b}
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+$('#f').onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData($('#f')));b.variants=+b.variants;b.target_seconds=+b.target_seconds;b.pause_after=b.mode==='swarm'&&b.pause?[b.pause]:[];delete b.pause;b.rights_confirmed=!!b.rights_confirmed;if(!b.url)delete b.url;
+ const fd=new FormData();fd.append('brief',JSON.stringify(b));for(const f of $('#files').files)fd.append('files',f);
+ try{msg('Uploading…');await api('/jobs',{method:'POST',headers:{'idempotency-key':idem},body:fd});msg('Planning started.');idem=crypto.randomUUID();load()}catch(x){msg(x.message)}};
+async function act(btn,id,what,body){btn.disabled=true;try{await api(`/jobs/${id}/${what}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});$('#jobs').replaceChildren();load()}catch(x){msg(x.message);btn.disabled=false}}
+const said=r=>{const o=r.output||{};return o.title||o.short?.hook||(o.findings||[]).map(f=>f.claim).join('; ')||r.status};
+async function swarmView(a,j){const {layers}=await api(`/jobs/${j.id}/layers`);for(const l of layers){if(l.agents)a.append(el('p',`${l.layer}: ${l.status.replace('_',' ')} · ${l.succeeded??'…'}/${l.agents} agents`+(l.score!=null?` · quality ${l.score}`:'')+(l.speedup?` · ${l.speedup}x parallel`:'')));
+ if(j.status==='needs_review'&&l.status==='needs_review'){const boxes=l.runs.filter(r=>r.status==='done').map(r=>{const b=el('label'),c=el('input');c.type='checkbox';c.checked=true;c.style.width='auto';c.value=r.idx;b.append(c,' '+said(r));a.append(b);return c});
+ const ok=el('button','Continue with these','ok'),no=el('button','Stop');ok.onclick=()=>act(ok,j.id,`layers/${l.layer}/decide`,{approve:true,drop:boxes.filter(c=>!c.checked).map(c=>+c.value)});no.onclick=()=>act(no,j.id,`layers/${l.layer}/decide`,{approve:false});a.append(ok,' ',no)}}}
+let busy=false;async function load(){if(!$('#key').value||busy||$('#jobs input:not(:checked)'))return;busy=true;try{const list=await api('/jobs?limit=10'),full=await Promise.all(list.map(j=>api('/jobs/'+j.id)));const box=$('#jobs'),fresh=document.createDocumentFragment();
+ if(!full.length)fresh.append('No jobs yet.');for(const j of full){const a=el('article'),h=el('p');h.append(el('b',j.brief.brand+' '),el('span',j.status.replace('_',' '),'s'));a.append(h);
+ if(j.error)a.append(el('p',j.error));if(j.plan){for(const s of j.plan.shorts)a.append(el('p','“'+s.hook+'”'));for(const w of j.plan.warnings)a.append(el('p','Warning: '+w))}
+ if(j.status==='awaiting_approval'){const usd=j.plan.estimate_usd,ok=el('button',`Approve $${usd.toFixed(2)}`,'ok'),no=el('button','Reject');ok.onclick=()=>act(ok,j.id,'approve',{max_usd:usd});no.onclick=()=>act(no,j.id,'reject');a.append(ok,' ',no)}
+ if(j.brief.mode==='swarm')await swarmView(a,j);if(j.cost_usd.total)a.append(el('p',`Spent $${j.cost_usd.total.toFixed(4)}`));if(j.review_url){const l=el('a','Open review page');l.href=j.review_url;l.target='_blank';l.rel='noopener';a.append(l)}fresh.append(a)}box.replaceChildren(fresh)}catch(x){msg(x.message)}finally{busy=false}}
+$('#key').onchange=load;setInterval(load,5000);
+</script></body></html>

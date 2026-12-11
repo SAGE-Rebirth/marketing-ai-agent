@@ -1,0 +1,5 @@
+# Temporal refuses to start without this file. Defaults suit us, but for one:
+# our workflow payloads are ids and counts, so a large one means a bug. Reject it.
+limit.blobSize.error:
+  - value: 65536
+    constraints: {}

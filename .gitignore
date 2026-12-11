@@ -1,0 +1,47 @@
+# Secrets
+.env
+.env.*
+!.env.example
+deploy/k8s/secret*.yaml
+kubeconfig
+*.pem
+*.key
+
+# Local data: databases, backups, media
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+*.dump
+
+# Generated reports
+evals/report.json
+evals/layers.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+/htmlcov/
+
+# Agent runtime and Claude Code
+.adk/
+.claude/
+
+# OS and editors
+.DS_Store
+*.swp
+.idea/
+.vscode/

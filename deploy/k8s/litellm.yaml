@@ -1,0 +1,17 @@
+# LLM gateway: one endpoint for the app; provider choice, keys and failover live here.
+model_list:
+  - model_name: marketing-llm
+    litellm_params: {model: gemini/gemini-flash-latest, api_key: os.environ/GEMINI_API_KEY}
+  - model_name: marketing-llm-backup
+    litellm_params: {model: anthropic/claude-haiku-5-5, api_key: os.environ/ANTHROPIC_API_KEY}
+  - model_name: judge-llm   # evals only; a different vendor from the writer
+    litellm_params: {model: anthropic/claude-sonnet-5-5, api_key: os.environ/ANTHROPIC_API_KEY}
+litellm_settings:
+  num_retries: 2
+  request_timeout: 90
+  fallbacks: [{marketing-llm: [marketing-llm-backup]}]
+  drop_params: true
+  # Response caching stays off on purpose: a JSON-repair retry sends the same prompt again and
+  # would get the same broken answer back.
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

@@ -1,0 +1,65 @@
+# Deny all inbound traffic, then open only what is used.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny}
+spec: {podSelector: {}, policyTypes: [Ingress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api}
+spec:
+  podSelector: {matchLabels: {app: api}}
+  ingress: [{ports: [{port: 8080}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: metrics}
+spec:
+  podSelector: {matchExpressions: [{key: app, operator: In, values: [api, planner, renderer, swarm]}]}
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
+      ports: [{port: 9100}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: gateway}
+spec:
+  podSelector: {matchLabels: {app: gateway}}
+  ingress: [{from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [api, planner, renderer, swarm]}]}}], ports: [{port: 4000}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: db}
+spec:
+  podSelector: {matchLabels: {app: db}}
+  ingress: [{from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [api, planner, renderer, swarm, temporal]}]}}], ports: [{port: 5432}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: s3}
+spec:
+  podSelector: {matchLabels: {app: s3}}
+  ingress: [{from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [api, planner, renderer, swarm]}]}}], ports: [{port: 8333}]}]
+---
+# Temporal has no login of its own here, so the network is its lock.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: temporal}
+spec:
+  podSelector: {matchLabels: {app: temporal}}
+  ingress: [{from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [api, planner, renderer, swarm]}]}}], ports: [{port: 7233}]}]
+---
+# Workers handle untrusted URLs and media, so they may not reach private networks or the cloud
+# metadata service: a second barrier behind the application's own SSRF check.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker-egress}
+spec:
+  podSelector: {matchExpressions: [{key: app, operator: In, values: [planner, renderer, swarm]}]}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [db, gateway, s3, temporal]}]}}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]}}]
+      ports: [{port: 443}, {port: 80}]

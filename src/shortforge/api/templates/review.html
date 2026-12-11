@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Shorts for {{ brand }}</title><style>
+:root{--ink:#16130f;--paper:#f6f3ec;--hi:#ffe033;--line:#16130f22}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 ui-sans-serif,system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 16px 80px}h1{font-size:clamp(32px,6vw,60px);line-height:1.02;letter-spacing:-.03em;margin:0 0 8px;max-width:16ch}
+h1 mark,.b mark{background:var(--hi);padding:0 .12em}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),340px));gap:40px 28px;margin:36px 0}
+video{width:100%;aspect-ratio:9/16;background:#000;border-radius:14px;display:block}h2{font-size:20px;line-height:1.25;margin:16px 0 4px}small{opacity:.7}
+form{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;display:grid;gap:12px}fieldset{border:0;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}legend{padding:0;margin-bottom:6px;font-weight:600}
+input[type=radio]{position:absolute;opacity:0}.n{width:44px;height:44px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;cursor:pointer}input:checked+.n{background:var(--hi)}input:focus-visible+.n{outline:3px solid #5b3df5}
+textarea,input[type=email]{width:100%;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}button{font:inherit;font-weight:700;padding:12px 18px;border:0;border-radius:8px;background:var(--ink);color:#fff;cursor:pointer}
+.b{border-top:3px solid var(--ink);padding-top:18px;max-width:60ch}</style></head><body><main>
+<h1>Shorts for <mark>{{ brand }}</mark></h1><p>Same idea, different openings. Which one would stop your thumb?</p>
+<div class="grid">{% for o in outputs %}<article><video controls playsinline preload="metadata" src="/r/{{ job_id }}/media/{{ o.idx }}?{{ q }}#t=0.5"></video>
+<h2>{{ o.hook }}</h2><small>{{ o.post_caption }} {{ o.hashtags|join(' ') }}</small>
+{% if thanks == o.idx %}<p role="status"><b>Rating saved. Thank you.</b></p>{% else %}
+<form method="post" action="/r/{{ job_id }}/rate/{{ o.idx }}?{{ q }}"><fieldset><legend>Would you post this? (1 no, 5 today)</legend>
+{% for n in range(1,6) %}<label><input type="radio" name="score" value="{{ n }}" required><span class="n">{{ n }}</span></label>{% endfor %}</fieldset>
+<label>What would you change?<textarea name="comment" rows="2" maxlength="2000"></textarea></label>
+<label><input type="checkbox" name="would_pay" value="true"> I'd pay for more like this</label>
+<label>Email, only if you'd like a reply<input type="email" name="email" maxlength="200"></label>
+<button>Send rating</button></form>{% endif %}</article>{% endfor %}</div>
+<section class="b"><p><mark>Want these for your brand?</mark> {{ offer }}</p></section></main></body></html>

@@ -1,0 +1,16 @@
+# Alerts show on :9093. To send them to Slack, set slack_api_url and swap the receiver.
+route:
+  receiver: none
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+  routes:
+    - {matchers: [severity="critical"], receiver: none, repeat_interval: 30m}
+receivers:
+  - name: none
+  # - name: slack
+  #   slack_configs:
+  #     - {api_url_file: /run/secrets/slack_url, channel: "#shortforge", send_resolved: true}
+inhibit_rules: # an outage already explains the failures it causes
+  - source_matchers: [alertname="ProviderDown"]
+    target_matchers: [alertname=~"JobFailures|QueueStuck"]

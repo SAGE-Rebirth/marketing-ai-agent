@@ -1,0 +1,55 @@
+[project]
+name = "shortforge"
+version = "0.3.0"
+description = "Production-grade marketing agent: podcasts, images, briefs and URLs in; captioned vertical shorts out."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "google-adk[mcp]>=2.15,<3",     # agent runtime: workflow graph, skills, evals, plugins
+  "litellm>=1.84,<1.106.3",           # client for the LiteLLM gateway; cap comes from google-adk
+  "fastapi>=0.133,<1",
+  "uvicorn>=0.34,<1",
+  "httpx>=0.27,<1",
+  "sqlalchemy[asyncio]>=2.0.30,<3", "aiosqlite>=0.21,<1",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic-settings>=2.6,<3",
+  "structlog>=24.4,<26",
+  "prometheus-client>=0.21,<1",
+  "opentelemetry-exporter-otlp-proto-http>=1.39,<1.46",
+  "jinja2>=3.1,<4",
+  "pillow>=13,<14",                  # caption/hook overlays without needing a libass ffmpeg build
+  "alembic>=1.16,<2",               # schema migrations
+  "boto3>=1.38,<2",                 # S3-compatible media store, so nodes share no disk
+  "temporalio>=1.30,<2",            # swarm orchestrator client and worker
+  "trafilatura>=2,<3",               # article extraction from URLs
+]
+[project.optional-dependencies]
+asr = ["faster-whisper>=1.1,<2"]     # local transcription; heavy, so only in the worker image
+[dependency-groups]
+dev = ["numpy>=2,<3", "schemathesis>=4,<5", "pytest>=8.3,<10", "pytest-asyncio>=0.25,<2", "ruff>=0.9,<1", "mypy>=1.15,<3"]
+[project.scripts]
+shortforge-api = "shortforge.api.app:main"
+shortforge-worker = "shortforge.worker:main"
+shortforge-mcp = "shortforge.mcp_server:main"
+shortforge-swarm = "shortforge.swarm.worker:main"
+shortforge-admin = "shortforge.admin:cli"
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[tool.hatch.build.targets.wheel]
+packages = ["src/shortforge"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+ignore = ["UP017"]
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["ASYNC221"]
+"tests/*" = ["RUF012", "ASYNC221", "ASYNC251", "RUF007"]
+[tool.uv]
+constraint-dependencies = ["filelock>=4.3"]  # security fixes; transitive via litellm

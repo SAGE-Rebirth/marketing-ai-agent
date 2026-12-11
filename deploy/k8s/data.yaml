@@ -1,0 +1,128 @@
+# FOR TRYING OUT ONLY: an in-cluster database, object store and Temporal, with no backups.
+# In production delete this file; use managed Postgres, S3 (or GCS/R2) and Temporal Cloud or its Helm
+# chart; and change SF_DATABASE_URL, the SF_S3_* values and SF_TEMPORAL_ADDRESS.
+# The init containers in app.yaml also point at this database: give them your Postgres host and owner.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: db}
+spec:
+  serviceName: db
+  replicas: 1
+  selector: {matchLabels: {app: db}}
+  template:
+    metadata: {labels: {app: db}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          image: postgres:17-alpine
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_USER, value: shortforge}
+            - {name: POSTGRES_DB, value: shortforge}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: db, key: POSTGRES_PASSWORD}}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe: {exec: {command: [pg_isready, -U, shortforge]}, periodSeconds: 5}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
+          volumeMounts: [{name: shortforge-pg, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: shortforge-pg}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 10Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: db}
+spec: {clusterIP: None, selector: {app: db}, ports: [{port: 5432}]}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: s3}
+spec:
+  serviceName: s3
+  replicas: 1
+  selector: {matchLabels: {app: s3}}
+  template:
+    metadata: {labels: {app: s3}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.57
+          args: [mini, -dir=/data, -bucket=shortforge, -webdav=false, -admin.ui=false]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          ports: [{containerPort: 8333}]
+          env:
+            - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: app, key: SF_S3_ACCESS_KEY}}}
+            - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: app, key: SF_S3_SECRET_KEY}}}
+          readinessProbe: {httpGet: {path: /healthz, port: 8333}, periodSeconds: 5, failureThreshold: 20}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
+          volumeMounts: [{name: shortforge-s3, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: shortforge-s3}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 50Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: s3}
+spec: {selector: {app: s3}, ports: [{port: 8333}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: temporal}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: temporal}}
+  template:
+    metadata: {labels: {app: temporal}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: roles
+          image: postgres:17-alpine
+          command: [/bin/sh, /roles/roles.sh]
+          securityContext: {runAsUser: 70, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: POSTGRES_SEEDS, value: db}
+            - {name: POSTGRES_USER, value: shortforge}
+            - {name: SQL_PASSWORD, valueFrom: {secretKeyRef: {name: db, key: POSTGRES_PASSWORD}}}
+            - {name: TEMPORAL_DB_PASSWORD, valueFrom: {secretKeyRef: {name: db, key: TEMPORAL_DB_PASSWORD}}}
+            - {name: APP_DB_PASSWORD, valueFrom: {secretKeyRef: {name: db, key: APP_DB_PASSWORD}}}
+          volumeMounts: [{name: roles, mountPath: /roles}]
+        - name: schema
+          image: temporalio/admin-tools:1.32.3
+          command: [/bin/sh, /config/schema.sh]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: POSTGRES_SEEDS, value: db}
+            - {name: POSTGRES_USER, value: temporal}
+            - {name: SQL_PASSWORD, valueFrom: {secretKeyRef: {name: db, key: TEMPORAL_DB_PASSWORD}}}
+          volumeMounts: [{name: config, mountPath: /config}]
+      containers:
+        - name: temporal
+          image: temporalio/server:1.32.3
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          ports: [{containerPort: 7233}]
+          env:
+            - {name: DB, value: postgres12}
+            - {name: DB_PORT, value: "5432"}
+            - {name: POSTGRES_SEEDS, value: db}
+            - {name: POSTGRES_USER, value: temporal}
+            - {name: POSTGRES_PWD, valueFrom: {secretKeyRef: {name: db, key: TEMPORAL_DB_PASSWORD}}}
+            - {name: BIND_ON_IP, value: 0.0.0.0}
+          readinessProbe: {tcpSocket: {port: 7233}, periodSeconds: 5, failureThreshold: 30}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
+          volumeMounts: [{name: config, mountPath: /etc/temporal/config/dynamicconfig}]
+      volumes: [{name: config, configMap: {name: temporal}}, {name: roles, configMap: {name: db}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: temporal}
+spec: {selector: {app: temporal}, ports: [{port: 7233}]}
